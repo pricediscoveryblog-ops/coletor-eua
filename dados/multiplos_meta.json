@@ -1,0 +1,13 @@
+{
+  "gerado_em": "2026-12-12 03:58 UTC",
+  "ultimo_pregao": "2026-12-11",
+  "tickers": 4030,
+  "com_valor_mercado_hoje": 4007,
+  "linhas": {
+    "anual": 37821,
+    "trimestral": 155318
+  },
+  "falhas_download": 0,
+  "exemplo_falhas": [],
+  "fonte_precos": "Yahoo Finance (yfinance)"
+}

@@ -1,0 +1,13 @@
+{
+ "gerado_em": "2026-12-12T03:58:05+00:00",
+ "entregas_ok": true,
+ "entregas_linhas": 72951,
+ "calendario_ok": true,
+ "dias_lidos": 72,
+ "dias_falha": 0,
+ "falhas": [],
+ "linhas": 23816,
+ "primeira_data": "2025-10-23",
+ "ultima_data": "2027-02-04",
+ "ultima_coleta_ok": "2026-12-12T03:58:05+00:00"
+}
