@@ -101,6 +101,10 @@ INSTANTE = {
 ACOES_INSTANTE = {"acoes_balanco": [["CommonStockSharesOutstanding"]]}
 ACOES_DURACAO = {"acoes_media_basica": [["WeightedAverageNumberOfSharesOutstandingBasic"]],
                  "acoes_media_diluida": [["WeightedAverageNumberOfDilutedSharesOutstanding"]]}
+# ações emitidas e em tesouraria (saldo do balanço; 1ª tag encontrada)
+ACOES_CAPITAL = {"emitidas": [["CommonStockSharesIssued"]],
+                 "tesouraria": [["TreasuryStockCommonShares"], ["TreasuryStockShares"]],
+                 "circulacao": [["CommonStockSharesOutstanding"]]}
 DEI_ACOES = "EntityCommonStockSharesOutstanding"
 
 

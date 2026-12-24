@@ -32,7 +32,7 @@ import orjson
 import pandas as pd
 import requests
 
-from conceitos_eua import (ACOES_DURACAO, ACOES_INSTANTE, DEI_ACOES, DURACAO, INSTANTE, setor_de,
+from conceitos_eua import (ACOES_CAPITAL, ACOES_DURACAO, ACOES_INSTANTE, DEI_ACOES, DURACAO, INSTANTE, setor_de,
                            subsetor_de, tipo_especial, todas_tags)
 
 RAIZ = Path(__file__).resolve().parent
@@ -52,7 +52,8 @@ VALIDADE_CADASTRO_DIAS = 120
 TOL = 6                                                          # tolerância (dias) para casar datas de períodos
 
 TAGS_USD = todas_tags(DURACAO) | todas_tags(INSTANTE)
-TAGS_SHARES = todas_tags(ACOES_INSTANTE) | todas_tags(ACOES_DURACAO)
+TAGS_SHARES = todas_tags(ACOES_INSTANTE) | todas_tags(ACOES_DURACAO) | todas_tags(ACOES_CAPITAL)
+CAPITAL = ["acoes_emitidas", "acoes_tesouraria", "acoes_circulacao"]
 FLUXOS = list(DURACAO)
 SALDOS = list(INSTANTE)
 
@@ -365,6 +366,7 @@ def processar_empresa(facts: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
                     break
             else:
                 out[c] = None
+        out.update(capital_em(inst_a, fim))
         return out
 
     linhas = []
@@ -381,7 +383,7 @@ def processar_empresa(facts: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
              "fonte": q["metodo"], "dt_arquivamento": primeira_divulgacao(primeiro, q["fim"])}
         r.update(q["v"])
         r.update(saldos(q["fim"]))
-        q["saldos"] = {c: r[c] for c in SALDOS}
+        q["saldos"] = {c: r[c] for c in SALDOS + CAPITAL}
         linhas.append(r)
     # LTM: soma de 4 trimestres contíguos; no 4T usa o anual se faltar algum trimestre
     anual_por_fim = {a["fim"]: a for a in anuais}
@@ -423,6 +425,22 @@ def processar_empresa(facts: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
                                 if c not in tags_usadas)
     acoes = serie_acoes(inst_a, dur_a, dei)
     return df, acoes, aud
+
+
+def capital_em(inst_a: dict, fim: int) -> dict:
+    """Ações emitidas, em tesouraria e em circulação no balanço. Com duas das três, a outra sai por diferença; só com
+    ações em circulação, emitidas e tesouraria ficam vazias (não supõe tesouraria zero)."""
+    v = {}
+    for c, alts in ACOES_CAPITAL.items():
+        v[c] = next((x for x in (valor_alt(inst_a, a, None, fim, True) for a in alts) if x is not None), None)
+    e, t, o = v["emitidas"], None if v["tesouraria"] is None else abs(v["tesouraria"]), v["circulacao"]
+    if t is None and e is not None and o is not None and e >= o:
+        t = e - o
+    elif e is None and t is not None and o is not None:
+        e = o + t
+    elif o is None and e is not None and t is not None and e >= t:
+        o = e - t
+    return {"acoes_emitidas": e, "acoes_tesouraria": t, "acoes_circulacao": o}
 
 
 def serie_acoes(inst_a: dict, dur_a: dict, dei: list) -> pd.DataFrame:
@@ -483,9 +501,11 @@ def derivar(df: pd.DataFrame) -> pd.DataFrame:
         if c not in df.columns:
             df[c] = np.nan
         df[c] = pd.to_numeric(df[c], errors="coerce") / m
-    for c in ("acoes_media_basica", "acoes_media_diluida"):
-        if c in df.columns:
-            df[c] = pd.to_numeric(df[c], errors="coerce") / m
+    for c in ["acoes_media_basica", "acoes_media_diluida"] + CAPITAL:
+        if c not in df.columns:
+            df[c] = np.nan
+        df[c] = pd.to_numeric(df[c], errors="coerce") / m
+    df["pct_tesouraria"] = df["acoes_tesouraria"] / df["acoes_emitidas"].where(df["acoes_emitidas"] > 0)
     z = lambda s: s.fillna(0)
     notas = pd.Series("", index=df.index)
 
@@ -611,7 +631,7 @@ COLUNAS = [
     "roic_caixa_ex_goodwill", "desp_fin_liquida",
     "ebitda_menos_ir", "ebitda_ir_capex", "servico_divida_c_arrend", "cob_ebit_res_fin",
     "cob_juros_caixa", "dscr_ebitda", "dscr_pos_capex", "dscr_ebitda_arrend_den",
-    "acoes_media_basica", "acoes_media_diluida", "notas",
+    "acoes_media_basica", "acoes_media_diluida", *CAPITAL, "pct_tesouraria", "notas",
     "cik", "tickers", "bolsa", "tipo_especial", "categoria_sec",
 ]
 
