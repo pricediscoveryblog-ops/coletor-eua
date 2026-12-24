@@ -355,6 +355,8 @@ def processar_empresa(facts: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         if ex["fechado"]:
             anuais.append({"ini": ex["ini"], "fim": ex["fim"], "fy": ex["fy"], "v": anual_v})
 
+    capa = {fim: v for fim, v, _ in sorted(dei, key=lambda x: x[2])}     # último arquivamento vale
+
     def saldos(fim: int) -> dict:
         out = {}
         for c in SALDOS:
@@ -366,7 +368,7 @@ def processar_empresa(facts: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
                     break
             else:
                 out[c] = None
-        out.update(capital_em(inst_a, fim))
+        out.update(capital_em(inst_a, fim, capa))
         return out
 
     linhas = []
@@ -427,13 +429,24 @@ def processar_empresa(facts: dict) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     return df, acoes, aud
 
 
-def capital_em(inst_a: dict, fim: int) -> dict:
+def capital_em(inst_a: dict, fim: int, capa: dict | None = None) -> dict:
     """Ações emitidas, em tesouraria e em circulação no balanço. Com duas das três, a outra sai por diferença; só com
-    ações em circulação, emitidas e tesouraria ficam vazias (não supõe tesouraria zero)."""
+    ações em circulação, emitidas e tesouraria ficam vazias (não supõe tesouraria zero).
+    Algumas empresas marcam o total emitido na tag de 'em circulação' (ex.: Agilent até 2016). Quando há tesouraria, a
+    quantidade da capa do 10-K/10-Q (capa: {data: ações}, até 120 dias depois) decide se ela ainda precisa ser
+    descontada."""
     v = {}
     for c, alts in ACOES_CAPITAL.items():
         v[c] = next((x for x in (valor_alt(inst_a, a, None, fim, True) for a in alts) if x is not None), None)
     e, t, o = v["emitidas"], None if v["tesouraria"] is None else abs(v["tesouraria"]), v["circulacao"]
+    fecha = e is not None and t is not None and o is not None and abs(e - t - o) <= 0.01 * e
+    if t and o is not None and o > t and not fecha:
+        perto = [d for d in (capa or {}) if fim <= d <= fim + 120]
+        c = capa[min(perto)] if perto else None
+        if c and abs(o - t - c) < 0.5 * abs(o - c) and abs(o - t - c) <= 0.1 * c:
+            e, o = o, o - t                      # 'em circulação' era o total emitido
+        elif e is not None and c is None and o == e:
+            o = e - t                            # sem capa: emitidas = em circulação com tesouraria não fecha
     if t is None and e is not None and o is not None and e >= o:
         t = e - o
     elif e is None and t is not None and o is not None:
