@@ -1,0 +1,20 @@
+{
+  "gerado_em": "2027-01-01 18:39 UTC",
+  "modo": "incremental",
+  "empresas_universo": 6020,
+  "empresas_com_dados": 4011,
+  "linhas": {
+    "anual": 50645,
+    "trimestral": 197772,
+    "ltm": 184932
+  },
+  "tamanho_mb": {
+    "anual": 20.0,
+    "trimestral": 57.1,
+    "ltm": 65.2
+  },
+  "unidade": "US$ milhões; ações em milhões",
+  "fonte": "SEC EDGAR XBRL companyfacts + submissions + company_tickers_exchange",
+  "empresas_atualizadas": 10,
+  "ultimo_completo": "2026-12-27 14:23 UTC"
+}
